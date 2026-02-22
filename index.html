@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KONRU — Auto Parser</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3250;
+    --accent: #4ade80;
+    --accent2: #38bdf8;
+    --accent3: #f59e0b;
+    --danger: #f87171;
+    --text: #e2e8f0;
+    --text2: #94a3b8;
+    --text3: #64748b;
+    --new: #86efac;
+    --hcu: #f472b6;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* ===== PASTE SCREEN ===== */
+  #paste-screen {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+    gap: 24px;
+  }
+
+  .paste-logo {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .paste-logo-badge {
+    background: var(--accent);
+    color: var(--bg);
+    padding: 3px 10px;
+    border-radius: 5px;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+
+  .paste-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 32px;
+    width: 100%;
+    max-width: 680px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .paste-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .paste-sub {
+    font-size: 13px;
+    color: var(--text3);
+    line-height: 1.6;
+  }
+
+  #paste-input {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    resize: vertical;
+    min-height: 220px;
+    outline: none;
+    transition: border-color 0.15s;
+    line-height: 1.6;
+  }
+  #paste-input::placeholder { color: var(--text3); }
+  #paste-input:focus { border-color: var(--accent2); }
+
+  .paste-btn {
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+    border-radius: 10px;
+    padding: 14px 24px;
+    font-size: 15px;
+    font-weight: 700;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    cursor: pointer;
+    transition: opacity 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .paste-btn:hover { opacity: 0.85; }
+
+  .paste-hint {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .hint-chip {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 11px;
+    color: var(--text3);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .hint-chip b { color: var(--accent2); }
+
+  #parse-error {
+    display: none;
+    background: #7f1d1d30;
+    border: 1px solid #ef444440;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: var(--danger);
+  }
+
+  /* ===== APP SCREEN ===== */
+  #app-screen { display: none; flex-direction: column; height: 100vh; }
+
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    position: relative;
+    z-index: 10;
+  }
+  .header-row1 {
+    padding: 0 16px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .header-row2 {
+    padding: 6px 16px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    min-height: 38px;
+  }
+  .logo { font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 16px; color: var(--accent); display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .logo-badge { background: var(--accent); color: var(--bg); padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 700; letter-spacing: 1px; }
+  .header-date { font-size: 11px; color: var(--text3); font-family: 'IBM Plex Mono', monospace; white-space: nowrap; flex-shrink: 0; }
+  .header-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin-left: auto; }
+  .sidebar-footer { padding: 10px 12px; border-top: 1px solid var(--border); flex-shrink: 0; }
+  .paste-new-btn { width: 100%; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface2); color: var(--text2); cursor: pointer; font-size: 12px; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 600; transition: all 0.15s; text-align: left; display: flex; align-items: center; gap: 8px; }
+  .paste-new-btn:hover { border-color: var(--accent); color: var(--accent); background: #4ade8010; }
+
+  /* STATS ROW (header row 2) */
+  .hstat-sep { width: 1px; height: 18px; background: var(--border); flex-shrink: 0; }
+  .hstat { display: flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); white-space: nowrap; font-size: 11px; color: var(--text2); }
+  .hstat-val { font-family: 'IBM Plex Mono', monospace; font-weight: 700; font-size: 13px; }
+  .hstat-val.green { color: var(--accent); }
+  .hstat-val.red { color: var(--danger); }
+  .hstat-dr { display: flex; align-items: center; gap: 3px; padding: 3px 7px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); font-size: 11px; white-space: nowrap; }
+  .hstat-dr-n { font-family: 'IBM Plex Mono', monospace; font-weight: 700; color: var(--accent); font-size: 12px; }
+  .hbadge { font-size: 10px; padding: 3px 7px; border-radius: 20px; white-space: nowrap; }
+  .hbadge.new { background: #14532d30; color: var(--new); border: 1px solid #14532d; }
+  .hbadge.pindah { background: #78350f20; color: var(--accent3); border: 1px solid #78350f; }
+  .hbadge.krs { background: #1d4ed820; color: var(--accent2); border: 1px solid #1d4ed8; }
+
+  main { display: flex; flex: 1; overflow: hidden; position: relative; }
+
+  /* SIDEBAR */
+  .sidebar { width: 220px; background: var(--surface); border-right: 1px solid var(--border); overflow: hidden; flex-shrink: 0; transition: width 0.25s ease; display: flex; flex-direction: column; }
+  .sidebar-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 12px 0; }
+  .sidebar.collapsed { width: 0; border-right: none; }
+  .sidebar-label { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; color: var(--text3); padding: 8px 14px 5px; text-transform: uppercase; white-space: nowrap; }
+  .room-item { display: flex; align-items: center; justify-content: space-between; padding: 7px 14px; cursor: pointer; transition: background 0.1s; border-left: 2px solid transparent; white-space: nowrap; }
+  .room-item:hover, .room-item.active { background: var(--surface2); }
+  .room-item.active { border-left-color: var(--accent); }
+  .room-name { font-size: 13px; font-weight: 500; flex: 1; }
+  .room-count { background: var(--surface2); color: var(--text2); font-size: 11px; font-family: 'IBM Plex Mono', monospace; padding: 2px 7px; border-radius: 20px; font-weight: 600; }
+  .room-count.red { background: #991b1b33; color: var(--danger); }
+  .room-count.green { background: #14532d33; color: var(--accent); }
+  .divider { height: 1px; background: var(--border); margin: 6px 10px; }
+
+  /* SIDEBAR TOGGLE BTN */
+  .sidebar-toggle { position: absolute; top: 50%; transform: translateY(-50%); left: 220px; width: 18px; height: 40px; background: var(--surface); border: 1px solid var(--border); border-left: none; border-radius: 0 6px 6px 0; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 20; transition: left 0.25s ease, background 0.15s; flex-shrink: 0; }
+  .sidebar-toggle:hover { background: var(--surface2); }
+  .sidebar-toggle svg { transition: transform 0.25s ease; color: var(--text3); }
+  .sidebar-toggle.collapsed { left: 0; border-left: 1px solid var(--border); border-radius: 0 6px 6px 0; }
+  .sidebar-toggle.collapsed svg { transform: rotate(180deg); }
+
+  /* CONTENT */
+  .content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .view { display: none; flex-direction: column; flex: 1; overflow: hidden; animation: fadeIn 0.2s ease; }
+  .view.active { display: flex; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+  /* TABLE AREA */
+  .table-area { flex: 1; overflow-y: auto; padding: 16px 20px; }
+  .section-hdr { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; margin-top: 20px; }
+  .section-hdr:first-child { margin-top: 0; }
+  .section-title { font-size: 12px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: var(--text2); }
+  .section-badge { background: var(--surface2); border: 1px solid var(--border); border-radius: 4px; padding: 2px 7px; font-size: 11px; font-family: 'IBM Plex Mono', monospace; }
+  .update-time { font-size: 11px; color: var(--accent); font-family: 'IBM Plex Mono', monospace; margin-left: auto; }
+
+  .dr-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  .dr-chip { display: flex; align-items: center; gap: 4px; padding: 3px 9px; background: var(--surface2); border-radius: 20px; font-size: 11px; border: 1px solid var(--border); }
+  .dr-chip-n { font-family: 'IBM Plex Mono', monospace; font-weight: 700; color: var(--accent); }
+
+  .pt-table { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 8px; }
+  .pt-table thead tr { background: var(--surface2); }
+  .pt-table th { padding: 7px 10px; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: var(--text3); text-align: left; border-bottom: 1px solid var(--border); }
+  .pt-table td { padding: 8px 10px; font-size: 12px; border-bottom: 1px solid #1a1d2750; vertical-align: top; }
+  .pt-table tr:last-child td { border-bottom: none; }
+  .pt-table tbody tr { background: var(--surface); transition: background 0.1s; }
+  .pt-table tbody tr:hover { background: var(--surface2); }
+  .pt-table tbody tr.is-new { border-left: 2px solid var(--new); }
+
+  .room-no { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--accent2); font-weight: 600; }
+  .diag { color: var(--text2); font-size: 11.5px; line-height: 1.5; }
+  .ob-badge { display: inline-block; background: #1d4ed820; color: var(--accent2); border-radius: 3px; padding: 1px 5px; font-size: 10px; font-family: 'IBM Plex Mono', monospace; }
+  .ob-badge.today { background: #f59e0b20; color: var(--accent3); }
+  .new-badge { display: inline-block; background: #14532d; color: var(--new); border-radius: 3px; padding: 1px 5px; font-size: 10px; font-weight: 700; margin-left: 4px; }
+  .pindahan-badge { display: inline-block; background: #78350f20; color: var(--accent3); border-radius: 3px; padding: 1px 5px; font-size: 10px; margin-left: 4px; }
+
+  .empty-room { padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; text-align: center; font-size: 13px; color: var(--text3); margin-bottom: 8px; }
+
+  /* KRS */
+  .krs-table { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 16px; }
+  .krs-room-hdr { padding: 7px 12px; background: var(--surface2); border-bottom: 1px solid var(--border); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text3); }
+  .krs-item { display: flex; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border)40; background: var(--surface); }
+  .krs-item:last-child { border-bottom: none; }
+  .krs-info { flex: 1; }
+  .krs-pt { font-size: 13px; font-weight: 600; }
+  .krs-det { font-size: 11.5px; color: var(--text2); margin-top: 2px; }
+
+  @keyframes popIn { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+</style>
+</head>
+<body>
+
+<!-- ===== PASTE SCREEN ===== -->
+<div id="paste-screen">
+  <div class="paste-logo">
+    <span class="paste-logo-badge">KONRU</span>
+    Auto Parser
+  </div>
+
+  <div class="paste-card">
+    <div class="paste-title">📋 Paste Laporan KONRU dari WhatsApp</div>
+    <div class="paste-sub">Copy teks laporan dari grup WA lalu paste di sini. Sistem akan otomatis generate dashboard & chat dari teks tersebut.</div>
+
+    <div class="paste-hint">
+      <div class="hint-chip">✅ Format bebas</div>
+      <div class="hint-chip">✅ Emoji dokter (<b>🍎🥝🥥🫐🍍🍋</b>) terdeteksi otomatis</div>
+      <div class="hint-chip">✅ Nama ruangan auto-detect</div>
+      <div class="hint-chip">✅ 🆕 & OB terdeteksi</div>
+    </div>
+
+    <textarea id="paste-input" placeholder="*Sabtu, 21 Februari 2026*
+
+TOTAL PASIEN : 50 pasien
+🍎dr. Ferdi: 10 pasien
+...
+
+📌 *KRISAN (8 PASIEN)*
+🍎dr. Ferdi: 2 pasien
+...
+
+🍎Ny. Pasien/3A/Diagnosis/dr. Ferdi Sp.PD"></textarea>
+
+    <div id="parse-error">⚠️ Teks tidak dapat diparsing. Pastikan format sesuai laporan KONRU (ada nama ruangan seperti KRISAN, DAHLIA, dll).</div>
+
+    <button class="paste-btn" onclick="parseAndShow()">
+      ⚡ Generate Dashboard
+    </button>
+
+    <button class="paste-btn" style="background:var(--surface2);color:var(--text2);border:1px solid var(--border);font-size:13px;padding:10px" onclick="useDemo()">
+      🗂️ Coba dengan Data Demo
+    </button>
+  </div>
+</div>
+
+<!-- ===== APP SCREEN ===== -->
+<div id="app-screen">
+  <header>
+    <div class="header-row1">
+      <div class="logo">
+        <span class="logo-badge">KONRU</span>
+        Kontrol Ruangan
+      </div>
+      <div class="header-right">
+        <div class="header-date" id="header-date"></div>
+      </div>
+    </div>
+    <div class="header-row2" id="header-stats"></div>
+  </header>
+
+  <main>
+    <aside class="sidebar" id="sidebar"></aside>
+    <button class="sidebar-toggle" id="sidebar-toggle" onclick="toggleSidebar()" title="Buka/tutup sidebar">
+      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <polyline points="7,2 3,5 7,8"/>
+      </svg>
+    </button>
+
+    <div class="content">
+      <!-- DASHBOARD -->
+      <div id="view-dashboard" class="view active">
+        <div class="table-area" id="table-area"></div>
+      </div>
+
+
+    </div>
+  </main>
+</div>
+
+<script>
+// =============================================
+// PARSER ENGINE
+// =============================================
+
+const DEMO_TEXT = `*Sabtu, 21 Februari 2026*
+
+TOTAL PASIEN : 50 pasien
+🍎dr. Ferdi: 10 pasien
+🥝dr. Zain: 2 pasien
+🥥dr. Anggaru: 9 pasien
+🫐dr. Astri: 6 pasien
+🍍dr. Iwal: 12 pasien
+🍋dr. Abdur: 11 pasien
+
+=======================
+🌻 *KONRU GEDLAM (22 Pasien)*
+=======================
+🍎dr. Ferdi : 4 pasien
+🥝dr. Zain : 1 pasien
+🥥dr. Anggaru : 6 pasien
+🫐dr. Astri : 2 pasien
+🍍dr. Iwal : 5 pasien
+🍋dr. Abdur: 4 pasien
+=======================
+
+📌 *KRISAN (8 PASIEN)* Last update 03.17 WIB✅
+🍎dr. Ferdi: 2 pasien
+🥝dr. Zain: 0 pasien
+🥥dr. Anggaru: 2 pasien
+🫐dr. Astri: 0 pasien
+🍍dr. Iwal: 2 pasien
+🍋dr. abdur: 2 pasien
+
+🍎Ny Nasrukah/3D/Ascites permagna, Hepatitis C, Hipoalbumin/dr. Ferdi, Sp.PD (OB 16/02/2026)
+🍎Sdr. Moch. Whildan/3E/Obs. Febris, DF/dr. Ferdi, Sp.PD (OB 18/02/2026)
+🥥Ny. Sri wahyuni/2A/DHF, Transaminitis/dr. Anggaru, Sp.PD (18/02/2026)
+🍍Ny.Laili/2C/G1P0AB0 uk 26-27 mgg dengan dyspepsia, dehidrasi sedang, low intake/dr. Iwal sp.pd
+🥥Ny. Puji rahayu/3C/Gonartrosis of knee dextra, stiff knee, DM/dr. Anggaru, Sp.PD (OB poli 19/02/2026)
+🍍Tn. Sutrisno/3H/Bisitopenia, hipoalbumin, splenomegali dd susp HN, susp pneumonia/dr. Iwal, Sp.PD (OB 19/2/2026)
+🍋Nn. Falina/3B/dispepsia syndrome, UTI, pyrosis dt GERD, GAB episode kini depresi/dr. Abdur, Sp.PD
+🍋Tn. Muntohir/3G/Flank pain dt BSK, LBP dt hnp lumbal, HF, Severe Hiperkalemia/dr. Abdur Sp. PD (OB 21/02/2026)🆕️
+
+=======================
+📌 *DAHLIA (10 PASIEN)*  Last update 04.44 ✅
+🍎dr. Ferdi: 1 pasien
+🥝dr. Zain: 1 pasien
+🥥dr. Anggaru: 2 pasien
+🫐dr. Astri: 1 pasien
+🍍dr. Iwal: 3 pasien
+🍋dr. abdur: 2 pasien
+
+🍎Tn. Abdul rohman/B6/tu abdomen susp invaginasi dd tumor colon ascenden/dr. Ferdi sppd (OB 19/2/2026)
+🍋Ny. Ernawati/ISO/DOC dt septic dd Septic encephalopathy, Leukositosis/dr. Abdur, Sp.PD (OB 12/02/2026) PINDAHAN HCU
+🍋Tn. Muslimin/A3/Acute inflammatory diarrhea, moderate dehidration, HHD/dr. Abdur Sp. PD (OB 20/02/2026)
+🫐Ny. Siska/A4/GEA, Vomitting, dehidrasi sedang/dr. Astri Sp. PD (OB 21/02/2026)🆕️
+🥝Ny. Khoiriyah/B4/Tumor Abdomen, Kolitis, Hipoalbumin/dr. Zain, Sp.PD (OB 14/02/2026) PINDAHAN HCU
+🥥Ny. Fatimatu Zahroh/A5/CKD, dyspneu ec ALO, HT emergency, DM/dr. Anggaru, Sp.PD (OB 18/02/2026)
+🥥Ny. Miseno/B5/abd pain, hepatoma, Hep B reaktif/dr. Anggaru, Sp.PD (OB 18/02/2026)
+🍍Tn. Andri/B2/Febris susp DF, hiperglikemia, hiponatremia/dr. Iwal Sp.PD (OB 19/2/2026)
+🍍Tn. Agus susanto/A1/Weil disease, obs nausea vomitting + abd pain, GEA/dr. Iwal Sp.PD (OB 19/2/2026)
+🍍Tn. Rofiq/A2/susp ALO dd pneumonia, CKD on HD, HT/dr. Iwal, Sp.PD (OB 19/2/2026)
+
+=======================
+📌 *KEMUNING (4 PASIEN)*  Last update 03.21✅
+🍎dr. Ferdi: 1 pasien
+🥝dr. Zain: 0 pasien
+🥥dr. Anggaru: 2 pasien
+🫐dr. Astri: 1 pasien
+🍍dr. Iwal: 0 pasien
+🍋dr. Abdur: 0 pasien
+
+🍎Ny. Harni/3C/Selulitis Pedis, Pneumonia, DM/dr. Ferdi, Sp.PD (OB 14/02/2026)
+🥥Ny Djamasri/3E/Dyspneu, CKD, DM Hiperglikemi, HT Urgensi/dr. Anggaru, Sp.PD PINDAHAN HCU
+🥥Ny. Painten/3G/Pneumonia, Efusi pleura, ARF, HHD, CAD/dr. Anggaru, Sp.PD
+🫐Tn. Ferindana/3J/Vomiting profus, TB paru on OAT, Pneumonia, Dehidrasi/dr. Astri, Sp.PD (OB 17/02/2026)
+
+=======================
+🌻KONRU GEDBAR (29 PASIEN)🌻
+=======================
+
+📌 *IGD (0 PASIEN)* Last update 05.00 WIB
+
+📌 *AMARILIS (13 PASIEN)* Last update 05.19 WIB
+🍎dr. Ferdi: 3 pasien
+🥝dr. Zain: 0 pasien
+🥥dr. Anggaru: 2 pasien
+🫐dr. Astri: 2 pasien
+🍍dr. Iwal: 4 pasien
+🍋dr. abdur: 2 pasien
+
+🥥Ny. Riza/1E/DM hiperglikemi, Abses Gluteus, Hemoroid, Hipokalemia/dr. Anggaru, Sp.PD (OB 18/02/2026)
+🥥Ny. Supiatun/3F/DOC, GW/dr. Anggaru, Sp.PD (OB 18/02/2026)
+🍋Ny. Kartini/3B/diare kronis, Hemoroid interna, anemia/dr. Abdur Sp. PD (OB 20/02/2026)🆕️
+🍋Ny. Muji/3C/CKD on HD, Vomitting/dr. Abdur, Sp. PD (OB 12/02/2026)
+🍎Ny. Dinda/3D/Abd. Pain ec s. App akut dd ISK/dr. Ferdi, Sp.PD (OB 18/02/2026)
+🍎Tn. Bagus irwanto/3H/CKD on HD, Edema Cerebri, Hemiplegia/dr. Ferdi, Sp.PD PINDAHAN HCU
+🍎Tn. Sutopo/3J/Dysfagia dd acalasia dd ruptur esofagus, HT/dr. Ferdi, Sp.PD (OB 18/02/2026)
+🫐Ny. Gini/2C/DM hiperglikemia, General weakness, Dyspepsia/dr. Astri, Sp.PD (OB 17/02/2026)
+🫐Tn. Muh Zainul/2D/Febris H4, Dehidrasi sedang, GW/dr. Astri, Sp.PD (OB 18/02/2026)
+🍍Ny. Karsiyah/2B/general weakness, hiperglikemia, susp pneumonia/dr. Iwal Sp.PD (OB 19/2/2026)
+🍍Ny. Fathiyah/3E/muscle spasm susp hipokalsemia, dehidrasi/dr. Iwal Sp.PD (OB 19/2/2026)
+🍍Tn. Sulaifnu/3G/vomiting akut, DM hiperglikemia/dr. Iwal Sp.PD (OB 19/2/2026)
+🍍Tn. Sarianto/3L/Febris H2, general weakness ec hipokalemia berat/dr. Iwal Sp.PD (OB 19/2/2026)
+
+📌 *CVCU (1 Pasien)* Last update 03.24 WIB ✅
+🍋Tn. Kayan/4B/NSTEACS, DM/dr. Arief Sp. JP, dr. Abdur Sp. PD (OB 20/02/2026)🆕️
+
+📌 *MATAHARI (1 PASIEN)* Last update 03.52 WIB ✅
+🍍Ny. Lala/3C/Post SC IUD H5, ileus paralitik post operative/dr. Iwal Sp. PD
+
+📌 *EDELWEIS A (1 Pasien)* Last update 05.25 WIB ✅
+🥥Ny. Aisyah dewi/3G/CF middle Shaft clavicula Sinistra, RBBB, Riwayat CVA Infark, DM/dr. Anggaru Sp. PD
+
+📌 *EDELWEIS B (4 Pasien)*  Last update 03.28 WIB ✅
+🍍Ny. Pontini/RK-F/CVA infark, HT, DM/dr. Iwal, Sp.PD
+🍋Ny. Siti Asmah/RK D/HT emergency, CVA sequale, DM hiperglikemia/dr. Abdur Sp.PD (OB 20/2/2026)
+🍍Ny. Titin/3A/OF spondilosis, SLE/dr. Iwal, Sp.PD
+🫐Ny. Sunarti/ISO A/Susp. CVA Infark, hiperglikemia/dr. Astri Sp. PD (OB 21/02/2026)🆕️
+
+📌 *HCU (4 PASIEN)* Last update 04.08 WIB✅
+🍎Tn. Sutomo/HCU 3/DOC ec subdural hygroma, Azootemia renal, Anemia, Hiperkalemia/dr. Ferdi, Sp.PD (OB 19/02/2026)
+🍎Ny Nasrukah/HCU 2/Ascites permagna, Hepatitis C/dr. Ferdi, Sp.PD PINDAHAN KRISAN
+🍋Tn Wido/RICU 2/CKD on HD, herpes zoster, ESBL/dr. Abdur PINDAHAN DAHLIA
+🍋Ny. Mistin/ICU 11/SOB dt ALO Cardiogenic, CKD St V, UGIB, Bilateral Pleural Effusion/dr. Abdur. Sp.PD
+
+📌 *ICU (3 PASIEN)* Last update 04.09 WIB ✅
+🥝Tn. Suwoko/ICU 6/CVA Bleeding, HT krisis, ACKD/dr. Zain, Sp.PD PINDAHAN EDEL B
+🍋Ny. Nurmaimunah/ICU 3/DOC dt CVA ICH, septic condition, pancytopenia/dr. Abdur, Sp.PD (OB 14/02/2026)
+🫐Ny. Karniati/ICU 4/Anemia, Hiperglikemia, Diabetis foot pedis/dr. Astri, Sp.PD (OB 17/02/2026) PINDAHAN AMAR
+
+📌 *VIP dan VVIP (1 pasien)* Last update 05.00 WIB ✅
+🍎Tn. Madrai/Tulip 4/DOC, Hemoroid interna grade IV, CA Prostat paliatif/dr. Ferdi, Sp.PD PINDAHAN HCU
+
+======================
+KRS
+KRISAN
+🍍Tn. Rojikin/3G/Ascites, CKD st v, HT/dr. Iwal, Sp.PD
+
+Kemuning
+🍎Ny. Asiyah/3E/COPD AE, pneumonia, syok sepsis/dr. Ferdi, Sp.PD PINDAHAN HCU
+🥝Ny. Lanita/2B/Ca Tumor ovarium metastase hati, hipokalemia/dr. Zain, Sp.PD PINDAHAN HCU
+🫐Tn. Ilyas/2D/Pneumonia, diare akut/dr. Astri, Sp.PD
+
+Edel A
+🥥Ny. Yatin/3I/OS katarak, CKD on HD, DM/dr. Anggaru, Sp.PD
+
+Amarilis
+🍎Ny Chomsiyah/2A/Plongoged Fever, General weakness/dr. Ferdi, Sp.PD
+🍎Tn. Daud/2F/Dyspneu susp ALO, CKD on HD/dr. Ferdi, Sp.PD PINDAHAN HCU`;
+
+// Doctor emoji map
+const DR_EMOJIS = {
+  '🍎': { color: '#f87171', name: '' },
+  '🥝': { color: '#86efac', name: '' },
+  '🥥': { color: '#fcd34d', name: '' },
+  '🫐': { color: '#a78bfa', name: '' },
+  '🍍': { color: '#fb923c', name: '' },
+  '🍋': { color: '#fde68a', name: '' },
+};
+
+const ROOM_ICONS = {
+  'krisan': '🌸', 'dahlia': '🌺', 'kemuning': '🌼', 'amarilis': '🌸',
+  'igd': '🚨', 'cvcu': '❤️', 'matahari': '☀️', 'edelweis': '🌸',
+  'edelweis a': '🌸', 'edelweis b': '🌸', 'hcu': '🏥', 'icu': '⚠️',
+  'vip': '⭐', 'vvip': '⭐', 'vip dan vvip': '⭐'
+};
+
+const ICU_ROOMS = ['hcu', 'icu', 'ricu', 'iccu', 'cvcu'];
+
+let STATE = { date: '', rooms: [], doctors: {}, totalPatients: 0, krsRooms: [], dateStr: '' };
+
+// =============================================
+// MAIN PARSER
+// =============================================
+function parseKonruText(raw) {
+  const lines = raw.split('\n').map(l => l.trim()).filter(l => l);
+  const state = { date: '', rooms: [], doctors: {}, totalPatients: 0, krsRooms: [] };
+
+  // 1. Extract date
+  for (const line of lines) {
+    const d = line.replace(/[*_]/g, '');
+    if (/\d{1,2}\s+(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)\s+\d{4}/i.test(d) ||
+        /senin|selasa|rabu|kamis|jumat|sabtu|minggu/i.test(d)) {
+      state.date = d.replace(/=+/g, '').trim();
+      break;
+    }
+  }
+
+  // 2. Extract total
+  for (const line of lines) {
+    const m = line.match(/TOTAL\s+PASIEN\s*[:：]\s*(\d+)/i);
+    if (m) { state.totalPatients = parseInt(m[1]); break; }
+  }
+
+  // 3. Extract global doctor summary
+  for (const line of lines) {
+    for (const emoji of Object.keys(DR_EMOJIS)) {
+      if (line.startsWith(emoji)) {
+        const m = line.match(/dr[.\s]+([^:：0-9]+?)[\s]*[:：]\s*(\d+)\s*pasien/i);
+        if (m) {
+          const drName = 'dr. ' + m[1].trim();
+          const count = parseInt(m[2]);
+          if (!state.doctors[emoji]) {
+            state.doctors[emoji] = { name: drName, total: count };
+          }
+        }
+      }
+    }
+    if (Object.keys(state.doctors).length >= 4 && line.match(/^\s*={3,}/)) break;
+  }
+
+  // 4. Parse rooms & patients
+  let currentRoom = null;
+  let inKRS = false;
+  let krsCurrentRoom = null;
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+    const clean = line.replace(/[*_]/g, '').replace(/={3,}/g, '').trim();
+
+    // Skip separators
+    if (/^={3,}$/.test(clean)) { i++; continue; }
+
+    // KRS section
+    if (/^KRS\s*$/i.test(clean)) {
+      inKRS = true;
+      currentRoom = null;
+      krsCurrentRoom = null;
+      i++;
+      continue;
+    }
+
+    if (inKRS) {
+      // Sub-room name in KRS (plain text, not emoji-prefixed)
+      const isKrsRoom = clean && !clean.match(/^[🍎🥝🥥🫐🍍🍋📌]/) && clean.length < 30 && !/dr\./i.test(clean) && !/OB/i.test(clean) && !/pasien/i.test(clean);
+      if (isKrsRoom) {
+        krsCurrentRoom = { name: clean, patients: [] };
+        state.krsRooms.push(krsCurrentRoom);
+        i++;
+        continue;
+      }
+      // KRS patient line
+      if (krsCurrentRoom && isPatientLine(line)) {
+        krsCurrentRoom.patients.push(parsePatientLine(line));
+        i++;
+        continue;
+      }
+      i++;
+      continue;
+    }
+
+    // Room header: 📌 *ROOM (N PASIEN)* Last update ...
+    const roomMatch = clean.match(/📌?\s*([A-Z][A-Z0-9 _\-]+?)\s*\((\d+)\s*[Pp]asien\)(.*)?/i) ||
+                      clean.match(/📌\s*\*?([A-Z][A-Z0-9 _\-]+?)\s*\((\d+)\s*[Pp]asien\)\*?(.*)?/i);
+
+    if (roomMatch) {
+      const rName = roomMatch[1].trim();
+      const rCount = parseInt(roomMatch[2]);
+      const rest = roomMatch[3] || '';
+      const updateMatch = rest.match(/(\d{2}[.:]\d{2})/);
+      const hasCheck = rest.includes('✅');
+
+      currentRoom = {
+        name: rName,
+        count: rCount,
+        updateTime: updateMatch ? updateMatch[1].replace('.', ':') : '',
+        confirmed: hasCheck,
+        drSummary: {},
+        patients: []
+      };
+      state.rooms.push(currentRoom);
+      i++;
+      continue;
+    }
+
+    // Group header (GEDLAM/GEDBAR)
+    if (/GEDLAM|GEDBAR|GEDUNG\s+LAMA|GEDUNG\s+BARU/i.test(clean) && !isPatientLine(line)) {
+      i++;
+      continue;
+    }
+
+    if (currentRoom) {
+      // Doctor summary line in room
+      const drSummary = parseDrSummaryLine(line);
+      if (drSummary) {
+        currentRoom.drSummary[drSummary.emoji] = drSummary.count;
+        i++;
+        continue;
+      }
+
+      // Patient line
+      if (isPatientLine(line)) {
+        currentRoom.patients.push(parsePatientLine(line));
+        i++;
+        continue;
+      }
+    }
+
+    i++;
+  }
+
+  return state;
+}
+
+function isPatientLine(line) {
+  // Must start with a doctor emoji AND contain slash-separated data
+  const emojis = ['🍎', '🥝', '🥥', '🫐', '🍍', '🍋'];
+  return emojis.some(e => line.startsWith(e)) && line.includes('/') && line.split('/').length >= 3;
+}
+
+function parseDrSummaryLine(line) {
+  const emojis = ['🍎', '🥝', '🥥', '🫐', '🍍', '🍋'];
+  for (const e of emojis) {
+    if (line.startsWith(e)) {
+      const m = line.match(/dr[.\s]*([^:：\/\d]+?)[\s]*[:：]\s*(\d+)\s*pasien/i);
+      if (m) return { emoji: e, name: 'dr. ' + m[1].trim(), count: parseInt(m[2]) };
+    }
+  }
+  return null;
+}
+
+function parsePatientLine(line) {
+  // Format: 🍎Name/Room/Diagnosis/Doctor (OB date) 🆕️ PINDAHAN X
+  const emojis = ['🍎', '🥝', '🥥', '🫐', '🍍', '🍋'];
+  let emoji = '';
+  for (const e of emojis) { if (line.startsWith(e)) { emoji = e; break; } }
+
+  const isNew = /🆕/.test(line);
+  const isPindahan = /PINDAHAN/i.test(line);
+  const pindahanFrom = isPindahan ? (line.match(/PINDAHAN\s+([A-Z\s]+)$/i) || ['', ''])[1].trim() : '';
+
+  // Strip emoji & badges
+  let core = line.replace(/^[🍎🥝🥥🫐🍍🍋]\s*/, '')
+                 .replace(/🆕[️]?/g, '').replace(/PINDAHAN\s+[A-Z\s]*/i, '').trim();
+
+  // Extract OB
+  const obMatch = core.match(/\(OB\s*([\d\/]+(?:\/\d+)?)\)/i) || core.match(/\((\d{2}\/\d{2}(?:\/\d{4})?)\)/);
+  const ob = obMatch ? obMatch[1] : '';
+  if (obMatch) core = core.replace(obMatch[0], '').trim();
+
+  const parts = core.split('/');
+  const name = (parts[0] || '').trim();
+  const room = (parts[1] || '').trim();
+  const diagnosis = (parts[2] || '').trim();
+  const doctor = parts.slice(3).join('/').trim().replace(/\s+dr\./gi, ', dr.').replace(/,\s*$/, '');
+
+  return { emoji, name, room, diagnosis, doctor, ob, isNew, isPindahan, pindahanFrom };
+}
+
+// =============================================
+// UI BUILDER
+// =============================================
+function buildApp(state) {
+  STATE = state;
+
+  // Header date
+  document.getElementById('header-date').textContent = state.date;
+
+  // Header stats → footer
+  buildHeaderStats(state);
+
+  // Sidebar
+  buildSidebar(state);
+
+  // Table area
+  buildTableArea(state);
+}
+
+function buildHeaderStats(state) {
+  const bar = document.getElementById('header-stats');
+  const criticalRooms = state.rooms.filter(r => ICU_ROOMS.some(x => r.name.toLowerCase().includes(x)));
+  const criticalCount = criticalRooms.reduce((s, r) => s + r.count, 0);
+  const allNew = state.rooms.flatMap(r => r.patients.filter(p => p.isNew));
+  const allPindahan = state.rooms.flatMap(r => r.patients.filter(p => p.isPindahan));
+  const allKrs = state.krsRooms.flatMap(r => r.patients);
+  const total = state.totalPatients || state.rooms.reduce((s, r) => s + r.count, 0);
+
+  let html = `
+    <div class="hstat"><span class="hstat-val green">${total}</span> pasien</div>
+    ${criticalCount ? `<div class="hstat">⚠️ ICU/HCU <span class="hstat-val red">${criticalCount}</span></div>` : ''}
+    <div class="hstat-sep"></div>`;
+
+  // Doctor chips
+  if (Object.keys(state.doctors).length) {
+    Object.entries(state.doctors).forEach(([e, d]) => {
+      html += `<div class="hstat-dr">${e} <span style="color:var(--text2)">${d.name.replace('dr. ','').split(' ')[0]}</span> <span class="hstat-dr-n">${d.total}</span></div>`;
+    });
+    html += `<div class="hstat-sep"></div>`;
+  }
+
+  // Badges
+  if (allNew.length) html += `<span class="hbadge new">🆕 ${allNew.length} Baru</span>`;
+  if (allPindahan.length) html += `<span class="hbadge pindah">↔️ ${allPindahan.length} Pindahan</span>`;
+  if (allKrs.length) html += `<span class="hbadge krs">✅ ${allKrs.length} KRS</span>`;
+
+  bar.innerHTML = html;
+}
+
+function buildSidebar(state) {
+  const sb = document.getElementById('sidebar');
+  let inner = '';
+
+  const normalRooms = state.rooms.filter(r => !ICU_ROOMS.some(x => r.name.toLowerCase().includes(x)));
+  const critRooms = state.rooms.filter(r => ICU_ROOMS.some(x => r.name.toLowerCase().includes(x)));
+
+  if (normalRooms.length) {
+    inner += `<div class="sidebar-label">📍 Ruangan</div>`;
+    normalRooms.forEach(r => {
+      const icon = getRoomIcon(r.name);
+      inner += `<div class="room-item" onclick="scrollToRoom('${r.name}')">
+        <span class="room-name">${icon} ${r.name}</span>
+        <span class="room-count">${r.count}</span>
+      </div>`;
+    });
+  }
+
+  if (critRooms.length) {
+    inner += `<div class="divider"></div><div class="sidebar-label">⚠️ Intensif</div>`;
+    critRooms.forEach(r => {
+      inner += `<div class="room-item" onclick="scrollToRoom('${r.name}')">
+        <span class="room-name">${getRoomIcon(r.name)} ${r.name}</span>
+        <span class="room-count red">${r.count}</span>
+      </div>`;
+    });
+  }
+
+  if (state.krsRooms.length) {
+    inner += `<div class="divider"></div><div class="sidebar-label">✅ KRS</div>`;
+    inner += `<div class="room-item" onclick="scrollToRoom('krs')">
+      <span class="room-name">✅ KRS Hari Ini</span>
+      <span class="room-count green">${state.krsRooms.reduce((s,r)=>s+r.patients.length,0)}</span>
+    </div>`;
+  }
+
+  sb.innerHTML = `
+    <div class="sidebar-scroll">${inner}</div>
+    <div class="sidebar-footer">
+      <button class="paste-new-btn" onclick="resetApp()">↩ Paste Baru</button>
+    </div>`;
+}
+
+function buildTableArea(state) {
+  const area = document.getElementById('table-area');
+  let html = '';
+
+  state.rooms.forEach(room => {
+    const icon = getRoomIcon(room.name);
+    const isKritis = ICU_ROOMS.some(x => room.name.toLowerCase().includes(x));
+
+    html += `<div class="section-hdr" id="room-${slug(room.name)}">
+      <span class="section-title" style="${isKritis ? 'color:var(--danger)' : ''}">${icon} ${room.name}</span>
+      <span class="section-badge">${room.count} Pasien</span>
+      ${room.updateTime ? `<span class="update-time">${room.confirmed ? '✅' : '⏳'} ${room.updateTime} WIB</span>` : ''}
+    </div>`;
+
+    // Doctor bar
+    if (Object.keys(room.drSummary).length) {
+      html += `<div class="dr-bar">`;
+      Object.entries(room.drSummary).forEach(([e, c]) => {
+        const drName = state.doctors[e] ? state.doctors[e].name.replace('dr. ', '') : '';
+        html += `<div class="dr-chip"><span>${e}</span>${drName ? `<span style="font-size:10px;color:var(--text2)">${drName.split(' ')[0]}</span>` : ''}<span class="dr-chip-n">${c}</span></div>`;
+      });
+      html += `</div>`;
+    }
+
+    // Patient table
+    if (room.patients.length === 0 && room.count === 0) {
+      html += `<div class="empty-room">Tidak ada pasien</div>`;
+    } else if (room.patients.length > 0) {
+      html += `<table class="pt-table"><thead><tr>
+        <th>Dokter</th><th>Pasien / Kamar</th><th>Diagnosis</th><th>OB</th>
+      </tr></thead><tbody>`;
+
+      room.patients.forEach(p => {
+        const todayMatch = p.ob && (p.ob.includes('21/02') || p.ob.includes('21/2'));
+        html += `<tr class="${p.isNew ? 'is-new' : ''}">
+          <td><span style="font-size:14px">${p.emoji}</span><br><span style="font-size:11px;color:var(--text3)">${p.doctor || '—'}</span></td>
+          <td>
+            <span class="room-no">${p.room || '—'}</span><br>
+            <b>${p.name}</b>
+            ${p.isNew ? '<span class="new-badge">BARU</span>' : ''}
+            ${p.isPindahan ? `<span class="pindahan-badge">↔ ${p.pindahanFrom || 'Pindahan'}</span>` : ''}
+          </td>
+          <td><div class="diag">${p.diagnosis}</div></td>
+          <td>${p.ob ? `<span class="ob-badge ${todayMatch ? 'today' : ''}">${p.ob}</span>` : '—'}</td>
+        </tr>`;
+      });
+
+      html += `</tbody></table>`;
+    }
+  });
+
+  // KRS section
+  if (state.krsRooms.length) {
+    html += `<div class="section-hdr" id="room-krs">
+      <span class="section-title" style="color:var(--accent)">✅ KRS HARI INI</span>
+      <span class="section-badge" style="color:var(--accent)">${state.krsRooms.reduce((s,r)=>s+r.patients.length,0)} Pasien</span>
+    </div>
+    <div class="krs-table">`;
+    state.krsRooms.forEach(kr => {
+      html += `<div class="krs-room-hdr">${getRoomIcon(kr.name)} ${kr.name}</div>`;
+      kr.patients.forEach(p => {
+        html += `<div class="krs-item">
+          <div style="font-size:16px;flex-shrink:0">${p.emoji}</div>
+          <div class="krs-info">
+            <div class="krs-pt">${p.name}${p.room ? ` / ${p.room}` : ''}</div>
+            <div class="krs-det">${p.diagnosis}${p.doctor ? ` — ${p.doctor}` : ''}${p.isPindahan ? `<span class="pindahan-badge">↔ ${p.pindahanFrom || 'Pindahan'}</span>` : ''}</div>
+          </div>
+        </div>`;
+      });
+    });
+    html += `</div>`;
+  }
+
+  html += '<div style="height:40px"></div>';
+  area.innerHTML = html;
+}
+
+// =============================================
+// HELPERS
+// =============================================
+function getRoomIcon(name) {
+  const lower = name.toLowerCase();
+  for (const [k, v] of Object.entries(ROOM_ICONS)) {
+    if (lower.includes(k)) return v;
+  }
+  return '📋';
+}
+
+function slug(s) {
+  return s.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
+}
+
+// =============================================
+// INTERACTIONS
+// =============================================
+function toggleSidebar() {
+  const sidebar = document.getElementById('sidebar');
+  const btn = document.getElementById('sidebar-toggle');
+  sidebar.classList.toggle('collapsed');
+  btn.classList.toggle('collapsed');
+}
+
+function scrollToRoom(name) {
+  document.querySelectorAll('.room-item').forEach(el => el.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+
+  const el = document.getElementById('room-' + slug(name));
+  if (el) {
+    const area = document.getElementById('table-area');
+    area.scrollTo({ top: el.offsetTop - 10, behavior: 'smooth' });
+  }
+}
+
+// =============================================
+// MAIN ENTRY POINTS
+// =============================================
+function parseAndShow() {
+  const raw = document.getElementById('paste-input').value.trim();
+  if (!raw) {
+    showError('Teks kosong! Silakan paste laporan KONRU terlebih dahulu.');
+    return;
+  }
+
+  const state = parseKonruText(raw);
+
+  if (!state.rooms.length) {
+    showError('Tidak dapat mendeteksi nama ruangan. Pastikan teks memiliki format seperti: 📌 *KRISAN (8 PASIEN)*');
+    return;
+  }
+
+  document.getElementById('parse-error').style.display = 'none';
+  document.getElementById('paste-screen').style.display = 'none';
+  document.getElementById('app-screen').style.display = 'flex';
+
+  buildApp(state);
+}
+
+function useDemo() {
+  document.getElementById('paste-input').value = DEMO_TEXT;
+  parseAndShow();
+}
+
+function resetApp() {
+  document.getElementById('app-screen').style.display = 'none';
+  document.getElementById('paste-screen').style.display = 'flex';
+  document.getElementById('paste-input').value = '';
+}
+
+function showError(msg) {
+  const el = document.getElementById('parse-error');
+  el.textContent = '⚠️ ' + msg;
+  el.style.display = 'block';
+}
+</script>
+</body>
+</html>
